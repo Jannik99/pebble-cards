@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>Pebble TV</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0B0C10; color: #F5F5F7; font-family: -apple-system, system-ui, "LG Smart UI", sans-serif; }
+  #einstellungen { gap: 14px; } #einstellungen p { font-size: 26px; }
+  .mitte { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px; }
+  h1 { font-size: 64px; font-weight: 500; margin: 0; }
+  p { font-size: 30px; color: #98989D; margin: 0; }
+  input { font-size: 34px; width: 1100px; padding: 18px 24px; border-radius: 18px; border: 3px solid #3A3A3F; background: #1C1C1E; color: #F5F5F7; }
+  button { font-size: 32px; padding: 18px 44px; border-radius: 18px; border: 3px solid #3A3A3F; background: #1C1C1E; color: #F5F5F7; }
+  input:focus, button:focus { outline: none; border-color: #4DA3FF; box-shadow: 0 0 28px rgba(77,163,255,.55); }
+  .reihe { display: flex; gap: 24px; }
+  .fehler { color: #FF7A70; min-height: 40px; }
+  [hidden] { display: none !important; }
+</style></head>
+<body>
+<div class="mitte" id="start">
+  <h1>Pebble TV</h1>
+  <p id="ziel"></p>
+  <p style="font-size:24px">Rote Taste oder Zurück: Einstellungen</p>
+</div>
+<div class="mitte" id="einstellungen" hidden>
+  <h1>Home Assistant</h1>
+  <p>Adresse deines Home Assistant</p>
+  <input id="url" type="url" placeholder="https://homeassistant.local:8123" autocomplete="off">
+  <p>Dashboard (Pfad)</p>
+  <input id="pfad" type="text" placeholder="/dashboard-tv" autocomplete="off">
+  <p>Raum – öffnet die gleichnamige Unterseite (leer: erste Seite)</p>
+  <input id="raum" type="text" placeholder="z. B. wohnzimmer, schlafzimmer oder raum2" autocomplete="off">
+  <p>Weitere Parameter (optional)</p>
+  <input id="extra" type="text" placeholder="z. B. kiosk=1&amp;theme=dunkel" autocomplete="off">
+  <div class="reihe"><button id="ok">Verbinden</button><button id="abbrechen">Abbrechen</button></div>
+  <p class="fehler" id="fehler"></p>
+</div>
+<script>
+/* Pebble TV – öffnet ein Home-Assistant-Dashboard im TV-Modus (Steuerkreuz-Navigation über Pebble Cards).
+ * Adresse, Dashboard, Raum und weitere Parameter: zuerst localStorage, sonst config.json im App-Ordner (optional),
+ * sonst Einstellungsseite. Ziel: <adresse><dashboard>/<raum>?tv=1&raum=<raum>&<weitere>. Pebble Cards merkt sich den
+ * Raum, damit „Zurück“ zur Raumseite führt; so bleibt ein Dashboard für mehrere Bildschirme wiederverwendbar.
+ * Start mit Parametern (z. B. aus HA: webostv.command system.launcher/launch, params {"seite":"morgen"}) öffnet die
+ * passende Seite aus config.json → pages oder einen Pfad {"pfad":"/dashboard-tv/morgen"}. */
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var cfg = { url: "", path: "/dashboard-tv", room: "", params: "", pages: {} }, abbruch = false, timer = null;
+  function parameter() {
+    try { return JSON.parse((window.PalmSystem && window.PalmSystem.launchParams) || "{}") || {}; } catch (e) { return {}; }
+  }
+  function gespeichert() {
+    try { return JSON.parse(localStorage.getItem("pebbletv") || "null"); } catch (e) { return null; }
+  }
+  function zielAdresse() {
+    var p = parameter(), pfad = cfg.path || "/";
+    if (p.pfad && /^\//.test(p.pfad)) pfad = p.pfad;
+    else if (p.seite && cfg.pages && cfg.pages[p.seite]) pfad = cfg.pages[p.seite];
+    else if (cfg.room) pfad = pfad.replace(/\/+$/, "") + "/" + encodeURIComponent(cfg.room);
+    var q = "tv=1" + (cfg.room ? "&raum=" + encodeURIComponent(cfg.room) : "") + (cfg.params ? "&" + cfg.params.replace(/^[?&]+/, "") : "");
+    return cfg.url.replace(/\/+$/, "") + pfad + (pfad.indexOf("?") >= 0 ? "&" : "?") + q;
+  }
+  function oeffnen() {
+    if (!/^https?:\/\//i.test(cfg.url)) { einstellungen(); return; }
+    $("ziel").textContent = cfg.url.replace(/^https?:\/\//, "") + (cfg.room ? " · " + cfg.room : "");
+    timer = setTimeout(function () { if (!abbruch) location.replace(zielAdresse()); }, 1200);
+  }
+  function einstellungen() {
+    abbruch = true; clearTimeout(timer);
+    $("start").hidden = true; $("einstellungen").hidden = false;
+    $("url").value = cfg.url || ""; $("pfad").value = cfg.path || "/dashboard-tv"; $("raum").value = cfg.room || ""; $("extra").value = cfg.params || "";
+    $("url").focus();
+  }
+  $("ok").onclick = function () {
+    var u = $("url").value.trim(), p = $("pfad").value.trim() || "/";
+    if (!/^https?:\/\/[^\s]+$/i.test(u)) { $("fehler").textContent = "Bitte eine Adresse mit http:// oder https:// eingeben."; return; }
+    if (p.charAt(0) !== "/") p = "/" + p;
+    var r = $("raum").value.trim().toLowerCase().replace(/^\/+|\/+$/g, "").replace(/\s+/g, "-"), x = $("extra").value.trim().replace(/^[?&]+/, "");
+    cfg.url = u; cfg.path = p.replace(/\/+$/, "") || "/"; cfg.room = r; cfg.params = x;
+    localStorage.setItem("pebbletv", JSON.stringify({ url: u, path: cfg.path, room: r, params: x }));
+    abbruch = false; $("einstellungen").hidden = true; $("start").hidden = false; oeffnen();
+  };
+  $("abbrechen").onclick = function () { if (cfg.url) { abbruch = false; $("einstellungen").hidden = true; $("start").hidden = false; oeffnen(); } };
+  /* Steuerkreuz auf der Einstellungsseite: hoch/runter wechselt das Feld, OK löst Knöpfe aus. */
+  document.addEventListener("keydown", function (e) {
+    var k = e.keyCode;
+    if (!$("start").hidden && (k === 403 || k === 461)) { e.preventDefault(); einstellungen(); return; }
+    if ($("einstellungen").hidden) return;
+    var felder = [$("url"), $("pfad"), $("raum"), $("extra"), $("ok"), $("abbrechen")], i = felder.indexOf(document.activeElement);
+    if (k === 40) { e.preventDefault(); felder[Math.min(i + 1, 4)].focus(); }
+    if (k === 38) { e.preventDefault(); felder[Math.max(i === 5 ? 3 : i - 1, 0)].focus(); }
+    if (k === 39 && i === 4) { e.preventDefault(); felder[5].focus(); }
+    if (k === 37 && i === 5) { e.preventDefault(); felder[4].focus(); }
+    if (k === 461 && cfg.url) { e.preventDefault(); $("abbrechen").onclick(); }
+  });
+  function laden() {
+    var g = gespeichert();
+    var x = new XMLHttpRequest();
+    x.onload = x.onerror = function () {
+      try { var c = JSON.parse(x.responseText || "{}"); for (var k in c) cfg[k] = c[k]; } catch (e) {}
+      if (g && g.url) { cfg.url = g.url; cfg.path = g.path || cfg.path; cfg.room = g.room || ""; cfg.params = g.params || ""; }
+      oeffnen();
+    };
+    try { x.open("GET", "config.json"); x.send(); } catch (e) { x.onload(); }
+  }
+  laden();
+})();
+</script>
+</body></html>

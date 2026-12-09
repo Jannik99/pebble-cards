@@ -1,0 +1,7 @@
+{
+  "url": "https://homeassistant.local:8123",
+  "path": "/dashboard-tv",
+  "room": "wohnzimmer",
+  "params": "",
+  "pages": { "morgen": "/dashboard-tv/morgen", "nachrichten": "/dashboard-tv/nachrichten" }
+}

@@ -1,0 +1,50 @@
+name: Bug report
+description: Something does not work or looks wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Thanks for the report! Please remove personal data (names, addresses, private entity IDs) from YAML and screenshots.
+  - type: input
+    id: version
+    attributes:
+      label: Pebble Cards version
+      description: Shown in the browser console as `PEBBLE CARDS x.y.z`.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: ha
+    attributes:
+      label: Home Assistant version
+      placeholder: "2026.12.0"
+    validations:
+      required: true
+  - type: input
+    id: card
+    attributes:
+      label: Card
+      placeholder: custom:pebble-light-card
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: yaml
+    attributes:
+      label: Card configuration
+      render: yaml
+  - type: input
+    id: device
+    attributes:
+      label: Browser or app, device
+      placeholder: Companion app on iPad, Safari on macOS …
+  - type: textarea
+    id: console
+    attributes:
+      label: Errors from the browser console
+      render: text

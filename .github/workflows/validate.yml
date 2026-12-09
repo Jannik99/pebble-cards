@@ -1,0 +1,24 @@
+name: Validate
+
+# Manual only while the repository is private (Actions minutes).
+# When publishing, enable the commented triggers (see extras/PUBLISHING.md).
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+  # pull_request:
+  # schedule:
+  #   - cron: "17 4 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  hacs:
+    name: HACS validation
+    runs-on: ubuntu-latest
+    steps:
+      - name: HACS validation
+        uses: hacs/action@22.5.0
+        with:
+          category: plugin

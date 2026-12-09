@@ -1,0 +1,37 @@
+name: Release
+
+# A tag v* (e.g. v1.0.0) builds the bundle, checks the version and attaches pebble-cards.js to a release.
+# The release is created as a draft and published by hand.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Tag matches package.json
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          test "v$version" = "$GITHUB_REF_NAME" || (echo "::error::Tag $GITHUB_REF_NAME does not match package.json $version" && exit 1)
+      - run: npm run lint
+      - run: npm run build
+      - run: npm test
+      - name: Release notes from CHANGELOG.md
+        run: node scripts/release-notes.mjs "${GITHUB_REF_NAME#v}" > release-notes.md
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/pebble-cards.js --draft $pre --title "Pebble Cards ${GITHUB_REF_NAME#v}" --notes-file release-notes.md
