@@ -1,6 +1,6 @@
 {
   "id": "io.github.jannik99.pebbletv",
-  "version": "1.0.2",
+  "version": "1.0.3",
   "vendor": "Pebble Cards",
   "type": "web",
   "main": "index.html",
@@ -11,5 +11,6 @@
   "iconColor": "#0B0C10",
   "resolution": "1920x1080",
   "disableBackHistoryAPI": true,
-  "requiredPermissions": []
+  "requiredPermissions": [],
+  "requiredACG": []
 }

@@ -17,7 +17,7 @@
 <div class="mitte" id="start">
   <h1>Pebble TV</h1>
   <p id="ziel"></p>
-  <p style="font-size:24px">Rote Taste oder Zurück: Einstellungen</p>
+  <p style="font-size:24px">Einstellungen: rote Taste – jetzt oder später im Dashboard</p>
 </div>
 <div class="mitte" id="einstellungen" hidden>
   <h1>Home Assistant</h1>
@@ -29,22 +29,31 @@
   <input id="raum" type="text" placeholder="z. B. wohnzimmer, schlafzimmer oder raum2" autocomplete="off">
   <p>Weitere Parameter (optional)</p>
   <input id="extra" type="text" placeholder="z. B. kiosk=1&amp;theme=dunkel" autocomplete="off">
-  <div class="reihe"><button id="ok">Verbinden</button><button id="abbrechen">Abbrechen</button></div>
+  <div class="reihe"><button id="ok">Verbinden</button><button id="abbrechen">Abbrechen</button><button id="vorgabe" hidden>Vorgabe</button></div>
+  <p id="hinweis" style="font-size:22px"></p>
   <p class="fehler" id="fehler"></p>
 </div>
 <script>
 /* Pebble TV – öffnet ein Home-Assistant-Dashboard im TV-Modus (Steuerkreuz-Navigation über Pebble Cards).
- * Adresse, Dashboard, Raum und weitere Parameter: zuerst localStorage, sonst config.json im App-Ordner (optional),
- * sonst Einstellungsseite. Ziel: <adresse><dashboard>/<raum>?tv=1&raum=<raum>&<weitere>. Pebble Cards merkt sich den
+ * Adresse, Dashboard, Raum und weitere Parameter kommen aus config.json im App-Ordner (pack.mjs schreibt sie beim
+ * Packen fest hinein, mit einer Kennung „build“). Am Gerät geänderte Einstellungen (localStorage) gelten nur, solange
+ * dieselbe Fassung installiert ist: Ein neues Paket mit neuer Adresse setzt sie also zurück. Ohne Adresse: Einstellungsseite.
+ * Einstellungen öffnen: rote Taste auf der Startseite oder im Dashboard (die TV-Karte springt dann in der Verlaufsliste
+ * zurück auf diese Seite), oder Start mit dem Parameter {"einstellungen": true}. Ziel: <adresse><dashboard>/<raum>?tv=1&raum=<raum>&<weitere>. Pebble Cards merkt sich den
  * Raum, damit „Zurück“ zur Raumseite führt; so bleibt ein Dashboard für mehrere Bildschirme wiederverwendbar.
  * Start mit Parametern (z. B. aus HA: webostv.command system.launcher/launch, params {"seite":"morgen"}) öffnet die
  * passende Seite aus config.json → pages oder einen Pfad {"pfad":"/dashboard-tv/morgen"}. */
 (function () {
   var $ = function (id) { return document.getElementById(id); };
-  var cfg = { url: "", path: "/dashboard-tv", room: "", params: "", pages: {} }, abbruch = false, timer = null;
+  var cfg = { url: "", path: "/dashboard-tv", room: "", params: "", pages: {}, build: "" }, vorgabe = null, abbruch = false, timer = null;
   function parameter() {
     try { return JSON.parse((window.PalmSystem && window.PalmSystem.launchParams) || "{}") || {}; } catch (e) { return {}; }
   }
+  /* Über die Verlaufsliste aus dem Dashboard zurückgekommen (rote Taste)? Dann nicht wieder weiterleiten. */
+  function zurueckGekommen() {
+    try { var n = performance.getEntriesByType("navigation")[0]; return !!n && n.type === "back_forward"; } catch (e) { return false; }
+  }
+  window.addEventListener("pageshow", function (e) { if (e.persisted) einstellungen(); });
   function gespeichert() {
     try { return JSON.parse(localStorage.getItem("pebbletv") || "null"); } catch (e) { return null; }
   }
@@ -59,12 +68,15 @@
   function oeffnen() {
     if (!/^https?:\/\//i.test(cfg.url)) { einstellungen(); return; }
     $("ziel").textContent = cfg.url.replace(/^https?:\/\//, "") + (cfg.room ? " · " + cfg.room : "");
-    timer = setTimeout(function () { if (!abbruch) location.replace(zielAdresse()); }, 1200);
+    // assign statt replace: Diese Seite bleibt im Verlauf, damit die rote Taste im Dashboard hierher zurückfindet.
+    timer = setTimeout(function () { if (!abbruch) location.assign(zielAdresse()); }, 2500);
   }
   function einstellungen() {
     abbruch = true; clearTimeout(timer);
     $("start").hidden = true; $("einstellungen").hidden = false;
     $("url").value = cfg.url || ""; $("pfad").value = cfg.path || "/dashboard-tv"; $("raum").value = cfg.room || ""; $("extra").value = cfg.params || "";
+    $("vorgabe").hidden = !(vorgabe && vorgabe.url && gespeichert());
+    $("hinweis").textContent = vorgabe && vorgabe.url ? "Vorgabe dieser App-Fassung: " + vorgabe.url.replace(/^https?:\/\//, "") + (vorgabe.room ? " · " + vorgabe.room : "") : "";
     $("url").focus();
   }
   $("ok").onclick = function () {
@@ -73,20 +85,27 @@
     if (p.charAt(0) !== "/") p = "/" + p;
     var r = $("raum").value.trim().toLowerCase().replace(/^\/+|\/+$/g, "").replace(/\s+/g, "-"), x = $("extra").value.trim().replace(/^[?&]+/, "");
     cfg.url = u; cfg.path = p.replace(/\/+$/, "") || "/"; cfg.room = r; cfg.params = x;
-    localStorage.setItem("pebbletv", JSON.stringify({ url: u, path: cfg.path, room: r, params: x }));
+    localStorage.setItem("pebbletv", JSON.stringify({ url: u, path: cfg.path, room: r, params: x, build: cfg.build }));
     abbruch = false; $("einstellungen").hidden = true; $("start").hidden = false; oeffnen();
   };
   $("abbrechen").onclick = function () { if (cfg.url) { abbruch = false; $("einstellungen").hidden = true; $("start").hidden = false; oeffnen(); } };
+  /* Vorgabe: am Gerät geänderte Einstellungen verwerfen und die eingebaute config.json nehmen. */
+  $("vorgabe").onclick = function () {
+    localStorage.removeItem("pebbletv");
+    for (var k in vorgabe) cfg[k] = vorgabe[k];
+    abbruch = false; $("einstellungen").hidden = true; $("start").hidden = false; oeffnen();
+  };
   /* Steuerkreuz auf der Einstellungsseite: hoch/runter wechselt das Feld, OK löst Knöpfe aus. */
   document.addEventListener("keydown", function (e) {
     var k = e.keyCode;
     if (!$("start").hidden && (k === 403 || k === 461)) { e.preventDefault(); einstellungen(); return; }
     if ($("einstellungen").hidden) return;
-    var felder = [$("url"), $("pfad"), $("raum"), $("extra"), $("ok"), $("abbrechen")], i = felder.indexOf(document.activeElement);
+    var felder = [$("url"), $("pfad"), $("raum"), $("extra"), $("ok"), $("abbrechen"), $("vorgabe")], i = felder.indexOf(document.activeElement);
+    var letzte = $("vorgabe").hidden ? 5 : 6;
     if (k === 40) { e.preventDefault(); felder[Math.min(i + 1, 4)].focus(); }
-    if (k === 38) { e.preventDefault(); felder[Math.max(i === 5 ? 3 : i - 1, 0)].focus(); }
-    if (k === 39 && i === 4) { e.preventDefault(); felder[5].focus(); }
-    if (k === 37 && i === 5) { e.preventDefault(); felder[4].focus(); }
+    if (k === 38) { e.preventDefault(); felder[Math.max(i >= 5 ? 3 : i - 1, 0)].focus(); }
+    if (k === 39 && i >= 4 && i < letzte) { e.preventDefault(); felder[i + 1].focus(); }
+    if (k === 37 && i >= 5) { e.preventDefault(); felder[i - 1].focus(); }
     if (k === 461 && cfg.url) { e.preventDefault(); $("abbrechen").onclick(); }
   });
   function laden() {
@@ -94,8 +113,12 @@
     var x = new XMLHttpRequest();
     x.onload = x.onerror = function () {
       try { var c = JSON.parse(x.responseText || "{}"); for (var k in c) cfg[k] = c[k]; } catch (e) {}
-      if (g && g.url) { cfg.url = g.url; cfg.path = g.path || cfg.path; cfg.room = g.room || ""; cfg.params = g.params || ""; }
-      oeffnen();
+      vorgabe = { url: cfg.url, path: cfg.path, room: cfg.room, params: cfg.params };
+      // Gespeicherte Werte nur, wenn sie zu dieser Fassung gehören (oder die Fassung keine Kennung hat).
+      if (g && g.url && (!cfg.build || g.build === cfg.build)) { cfg.url = g.url; cfg.path = g.path || cfg.path; cfg.room = g.room || ""; cfg.params = g.params || ""; }
+      else if (g && cfg.build) localStorage.removeItem("pebbletv");
+      if (zurueckGekommen() || parameter().einstellungen) einstellungen();
+      else oeffnen();
     };
     try { x.open("GET", "config.json"); x.send(); } catch (e) { x.onload(); }
   }

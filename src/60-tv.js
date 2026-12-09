@@ -11,6 +11,7 @@
  * Wirkt nur auf TV-Geräten (webOS, Tizen, Android TV …) oder überall, je nach Einstellung.
  * Adresse ?tv=1 erzwingt den TV-Modus in diesem Tab, ?tv=0 schaltet ihn ab (gilt bis zum Schließen des Tabs).
  * Tasten: Pfeile 37–40, OK 13, Zurück 461 (webOS) bzw. 10009 (Tizen); am Rechner Escape als Zurück.
+ * Rote Taste (403) in der Pebble-TV-App: zurück zu deren Einstellungen.
  * Hinweis: Im eingebauten Browser von webOS-Fernsehern kommen keine Tasten bei der Seite an (dort steuert die
  * Fernbedienung einen Zeiger). Die Navigation braucht eine App, die HA lädt, z. B. extras/webos-app.
  */
@@ -164,6 +165,7 @@ const TvModus = {
           p = JSON.parse(window.PalmSystem?.launchParams || "{}") || {};
         } catch (_) {}
         this._wecken();
+        if (p.einstellungen && this._appEinstellungen()) return;
         const dash = location.pathname.split("/").filter(Boolean)[0];
         if (typeof p.pfad === "string" && p.pfad.startsWith("/")) this._gehe(p.pfad);
         else if (typeof p.seite === "string" && dash) this._gehe(`/${dash}/${encodeURIComponent(p.seite)}`);
@@ -507,12 +509,25 @@ const TvModus = {
     } catch (_) {}
     return false;
   },
+  /** Pebble-TV-App: Ihre Startseite öffnet das Dashboard mit location.assign und liegt daher am Anfang der
+   * Verlaufsliste. Dorthin zurückspringen; die Startseite zeigt dann ihre Einstellungen statt weiterzuleiten. */
+  _appEinstellungen() {
+    if (!window.PalmSystem || history.length < 2) return false;
+    history.go(-(history.length - 1));
+    return true;
+  },
   _beiTaste(e) {
     if (!this.karte) return;
     if (this.nacht?.classList.contains("an")) {
       e.preventDefault();
       e.stopPropagation();
       this._wecken();
+      return;
+    }
+    // Rote Taste (webOS 403): zurück zu den Einstellungen der Pebble-TV-App.
+    if (e.keyCode === 403 && this._appEinstellungen()) {
+      e.preventDefault();
+      e.stopPropagation();
       return;
     }
     if (this.cfg.navigation === false) return;

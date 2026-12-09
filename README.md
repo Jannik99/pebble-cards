@@ -120,7 +120,7 @@ The chat bar asks the same Assist pipeline from any dashboard and shows the answ
 | ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
 | `pebble-tv-card` | Invisible helper for TVs and monitors: remote-control navigation (arrow keys jump between elements, OK activates, Back closes dialogs), night mode, zoom and an animated background | `type: custom:pebble-tv-card` |
 
-Add the card to a view, and that view becomes TV-friendly while it is open. By default it only acts on TV browsers (webOS, Tizen, Android TV); `?tv=1` in the address forces it on, `?tv=0` turns it off. The built-in browser of LG webOS TVs does not pass arrow keys to web pages, so use a small app that opens your dashboard. A template for webOS is in [`extras/webos-app`](extras/webos-app). The **Pebble TV** theme from [pebble-theme](https://github.com/Jannik99/pebble-theme) is made for this.
+Add the card to a view, and that view becomes TV-friendly while it is open. By default it only acts on TV browsers (webOS, Tizen, Android TV); `?tv=1` in the address forces it on, `?tv=0` turns it off. The built-in browser of LG webOS TVs does not pass arrow keys to web pages, so use a small app that opens your dashboard. A template for webOS is in [`extras/webos-app`](extras/webos-app). `node extras/webos-app/pack.mjs --url http://<home-assistant>:8123 --room <view>` packs it with the address built in; the red key opens the app settings, also from inside the dashboard. The **Pebble TV** theme from [pebble-theme](https://github.com/Jannik99/pebble-theme) is made for this.
 
 ## Works great with
 
