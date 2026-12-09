@@ -569,7 +569,7 @@ const PebbleChatLeiste = (() => {
       });
     }
 
-    /** Name des Assistenten für „Toni möchte lesen“: Name des Agenten bei Better Assist. */
+    /** Name des Assistenten für „… möchte lesen“: Name des Agenten bei Better Assist. */
     _botName() {
       const id = this._config?.agent_id || this._agentGemerkt;
       const agenten = this._baUi?.agents ?? [];

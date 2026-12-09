@@ -1,5 +1,5 @@
 /* ───────────────────────── pebble-assistant-section ─────────────────────────
- * Container für den „Toni-Bereich“ eines Dashboards. Oben eine Kopfzeile (Satz des Assistenten, Metazeile),
+ * Container für den Assistenten-Bereich eines Dashboards. Oben eine Kopfzeile (Satz des Assistenten, Metazeile),
  * darunter die Live-Leiste „Jetzt“ (fest konfigurierte Karten mit HA-visibility, live ohne Modell) und das
  * Raster mit den Karten aus dem Plan des Assistenten (1–2× am Tag; Reihenfolge nach priority, Breite nach size).
  * Je Karte: „Warum?“, „Immer zeigen“, „Nicht mehr“ (Feedback an Better Assist).
@@ -44,7 +44,7 @@ texte({
 
 const PebbleAssistentBereich = (() => {
   const { hassGeben } = PebbleChatKarte.helfer;
-  // Schnittstelle „Toni-Bereich“ v1 von Better Assist.
+  // Schnittstelle „Assistenten-Bereich“ v1 von Better Assist.
   const WS = { get: "better_assist/dashboard/get", abo: "better_assist/dashboard/subscribe", feedback: "better_assist/dashboard/feedback" };
   const GROESSE = { S: 1, M: 2, L: 3, XL: 4 };
   const TAGE = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
@@ -355,13 +355,13 @@ const PebbleAssistentBereich = (() => {
         .map((card, i) => ({ key: "l" + i + ":" + JSON.stringify(card), card }))
         .filter((x) => x.card && sichtbar(x.card.visibility, hass));
       const plan = this._plan ?? standardPlan(this._config.default_cards);
-      const toni = (plan?.cards ?? [])
+      const geplant = (plan?.cards ?? [])
         .filter((c) => sichtbar(c.visibility, hass))
         .map((c) => ({ ...c, key: "t" + c.id + ":" + JSON.stringify(c.card) }));
       const spalten = this._spalten();
       const sig = JSON.stringify([
         live.map((x) => x.key),
-        toni.map((x) => x.key),
+        geplant.map((x) => x.key),
         plan?.headline,
         plan?.created,
         plan?.next,
@@ -376,7 +376,7 @@ const PebbleAssistentBereich = (() => {
       this._liste(this._root.querySelector(".live"), live, (x) => `<div class="lw" data-k="${esc(x.key)}"></div>`);
       const raster = this._root.querySelector(".raster");
       raster.style.setProperty("--sp", spalten);
-      this._liste(raster, toni, (x) => {
+      this._liste(raster, geplant, (x) => {
         const span = Math.min(spalten, x.size);
         const zustand = this._aus.has(x.id) ? " aus" : this._fest.has(x.id) ? " fest" : "";
         const schmal = span < 2 ? " schmal" : "";
@@ -387,9 +387,9 @@ const PebbleAssistentBereich = (() => {
         const tip = x.reason ? `<div class="tip">${esc(tr("section.why_prefix", { grund: x.reason }))}</div>` : "";
         return `<div class="tk${zustand}" style="grid-column:span ${span}" data-k="${esc(x.key)}" data-id="${esc(x.id)}">${fb}${tip}<div class="platz"></div></div>`;
       });
-      this._root.querySelector(".leer").textContent = !live.length && !toni.length && !plan?.headline ? tr("section.empty") : "";
+      this._root.querySelector(".leer").textContent = !live.length && !geplant.length && !plan?.headline ? tr("section.empty") : "";
       // Nicht mehr gebrauchte Karten vergessen.
-      const da = new Set([...live, ...toni].map((x) => x.key));
+      const da = new Set([...live, ...geplant].map((x) => x.key));
       for (const k of [...this._els.keys()]) if (!da.has(k)) this._els.delete(k);
     }
 

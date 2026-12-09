@@ -15,6 +15,10 @@ First public release.
 - **Chat card and chat bar** for any Assist conversation agent: streamed answers, devices as cards, histories as charts, voice and a hands-free call mode. With [Better Assist](https://github.com/Jannik99/better-assist) also: the cards the assistant picks, questions before acting, proposals with approve and undo, a shared history per user and a "thorough" mode.
 - **TV mode** (`pebble-tv-card`): remote-control navigation, night mode, zoom and an animated background for TVs; a webOS app template is in `extras/webos-app`.
 
+### Removed
+
+- The experimental script backend of the chat card (`script:` option). The chat card always talks to an Assist pipeline; an old `script:` entry is ignored.
+
 ### Security
 
 - Text from the assistant is escaped before it is shown. Links are only allowed for `http(s)` and internal paths; image Markdown is shown as its alt text and never loaded.

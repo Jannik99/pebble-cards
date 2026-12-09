@@ -1,7 +1,7 @@
 /* ───────────────────────── pebble-alarm-clock-card ─────────────────────────
  * Wecker mit Wochenplan: nächste Weckzeit groß, Knopf „Morgen überspringen“ (einmalig), Wochenleiste zum
  * Antippen (Tag an/aus) und aufklappbare Zeiten je Tag mit „Mo–Fr gleich“. Regeln als Schalter darunter.
- * Erwartet die Helfer aus zuhause/wecker/wecker.yaml (Namen per Optionen änderbar).
+ * Erwartet Helfer nach einem Namensschema (Namen per Optionen änderbar, siehe Editor).
  */
 // Kürzel sind Teil der Entitätsnamen (input_boolean.wecken_mo …) und bleiben deutsch; angezeigt wird alarm.day.* / alarm.day_long.*.
 const WECK_TAGE = ["mo", "di", "mi", "do", "fr", "sa", "so"];

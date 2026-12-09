@@ -1,17 +1,11 @@
 /* ───────────────────────── pebble-chat-card ─────────────────────────
- * Chat mit einem Assistenten. Zwei Gegenstellen:
- * 1. Assistent (Standard): eine Assist-Pipeline mit beliebigem Gesprächsagenten (z. B. Better Assist).
- *    Text über assist_pipeline/run (Stufe intent), Antwort und Aktionen kommen als chat_log_delta.
- *    Der Verlauf liegt im Browser (localStorage), HA führt das Gespräch über die conversation_id.
- * 2. Eigenes Skript (Erweitert, z. B. Lumo-Gate): bekommt {daten:{gespraech, aktion, …}} und antwortet per
- *    response_variable (Format: siehe zuhause/lumo-werkstatt/lumo_werkstatt.yaml). Nur hier gibt es
- *    Admin-Modus, Protokoll, Verbrauch und Bilder – soweit das Skript sie liefert.
+ * Chat mit einem Assistenten über eine Assist-Pipeline mit beliebigem Gesprächsagenten (z. B. Better Assist).
+ * Text über assist_pipeline/run (Stufe intent), Antwort und Aktionen kommen als chat_log_delta.
+ * Der Verlauf liegt im Browser (localStorage), HA führt das Gespräch über die conversation_id.
+ * Mit Better Assist kommen Verlauf, Admin-Modus, Freigaben und Protokoll über dessen Schnittstelle dazu.
  * Kein Polling. Eigener Gültigkeitsbereich, weil die Karte eigene Helfer mitbringt.
  */
 const PebbleChatKarte = (() => {
-  const STANDARD_SKRIPT = "script.lumo_werkstatt";
-  /** Gesprächs-Schlüssel je Skript; für das Standardskript der alte Name, damit laufende Gespräche bleiben. */
-  const gidKey = (skript) => (skript === STANDARD_SKRIPT ? "lumo-werkstatt-gespraech" : "glas-chat-gespraech:" + skript);
   const ICONS = ["thermometer", "chart-line", "lightbulb-group-outline", "weather-partly-cloudy"];
   const esc = (s) =>
     String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -79,7 +73,6 @@ const PebbleChatKarte = (() => {
     "chat.label.schrift": ["Font size", "Schriftgröße"],
     "chat.label.dichte": ["Spacing", "Abstände"],
     "chat.label.suggestions": ["Suggestions in an empty chat", "Vorschläge im leeren Chat"],
-    "chat.label.script": ["Script instead of assistant", "Skript statt Assistent"],
     "chat.helper.pipeline": [
       "Text and voice go through this pipeline and its conversation agent (e.g. Better Assist). Empty = preferred pipeline.",
       "Text und Sprache laufen über diese Pipeline und ihren Gesprächsagenten (z. B. Better Assist). Leer = bevorzugte Pipeline.",
@@ -92,11 +85,6 @@ const PebbleChatKarte = (() => {
     ],
     "chat.helper.todo_title": ["Empty = “For later”", "Leer = „Für später“"],
     "chat.helper.suggestions": ["Empty = default suggestions", "Leer = Standardvorschläge"],
-    "chat.helper.script": [
-      "Only for custom backends such as the Lumo gate. If a script is set, the pipeline is only used for voice. Admin mode, log and images are only available if the script provides them.",
-      "Nur für eigene Gegenstellen wie das Lumo-Gate. Ist ein Skript gesetzt, wird die Pipeline nur für Sprache genutzt. Admin-Modus, Protokoll und Bilder gibt es nur, wenn das Skript sie liefert.",
-    ],
-    "chat.error.script": ["script must be a script entity (script.…)", "script muss eine Skript-Entität sein (script.…)"],
     // Kopfleiste, Gesprächsmodus, Eingabe
     "chat.tab.chat": ["Chat", "Chat"],
     "chat.later": ["For later", "Für später"],
@@ -130,14 +118,8 @@ const PebbleChatKarte = (() => {
     "chat.typing": ["typing…", "schreibt …"],
     "chat.admin.sub": ["Admin · {min} min left · changes need your OK", "Admin · noch {min} min · Änderungen mit deinem Ja"],
     // Rückfragen, Hinweise, Fehler
-    "chat.confirm.new": ["Start a new topic?", "Neues Thema beginnen?"],
-    "chat.confirm.new_admin": [" This ends admin mode.", " Der Admin-Modus endet damit."],
     "chat.confirm.undo": ["Undo this change?", "Diese Änderung rückgängig machen?"],
     "chat.admin.what": ["automations, scripts and scenes", "Automationen, Skripte und Szenen"],
-    "chat.admin.what_script": [
-      "automations, scripts, scenes, helpers, dashboards and entities",
-      "Automationen, Skripte, Szenen, Helfer, Dashboards und Entitäten",
-    ],
     "chat.admin.confirm": [
       "Turn on admin mode for 30 minutes?\n\n{name} can then change {what} – each change only after your OK.",
       "Admin-Modus für 30 Minuten einschalten?\n\n{name} darf dann {what} ändern – jede Änderung erst nach deinem Ja.",
@@ -178,10 +160,6 @@ const PebbleChatKarte = (() => {
     "chat.yesterday": ["Yesterday", "Gestern"],
     "chat.images": [(v) => (v.n === 1 ? "1 image" : `${v.n} images`), (v) => `${v.n} Bild${v.n > 1 ? "er" : ""}`],
     "chat.invite": ["Ask me something or give me a task.", "Frag mich etwas oder gib mir einen Auftrag."],
-    "chat.invite_admin": [
-      " With the shield above (admin) I can also change automations and more – always only after your OK.",
-      " Mit dem Schild oben (Admin) kann ich auch Automationen & Co. ändern – immer erst nach deinem Ja.",
-    ],
     "chat.greeting": [
       (v) => `Hi${v.vorname ? " " + v.vorname : ""}${v.bot ? `, I’m ${v.bot}.` : "!"}`,
       (v) => `Hallo${v.vorname ? " " + v.vorname : ""}${v.bot ? `, ich bin ${v.bot}.` : "!"}`,
@@ -194,7 +172,6 @@ const PebbleChatKarte = (() => {
     ],
     // Protokoll
     "chat.loading": ["Loading…", "Lade …"],
-    "chat.log_needs_gate": ["The log needs a newer Lumo gate.", "Das Protokoll braucht ein neueres Lumo-Gate."],
     "chat.questions": [(v) => `${v.n} ${v.n === 1 ? "question" : "questions"}`, (v) => `${v.n} ${v.n === 1 ? "Frage" : "Fragen"}`],
     "chat.changed": ["Changed", "Geändert"],
     "chat.switched_today": ["Switched today", "Geschaltet heute"],
@@ -365,7 +342,6 @@ const PebbleChatKarte = (() => {
             "mdi:script-text-outline",
             { name: "agent_id", selector: { conversation_agent: {} } },
             { name: "pebble_parts", selector: { boolean: {} } },
-            { name: "script", selector: { entity: { domain: "script" } } },
           ),
         ],
         computeLabel: (s) => (TEXTE.en["chat.label." + s.name] !== undefined ? tr("chat.label." + s.name) : s.name),
@@ -379,12 +355,11 @@ const PebbleChatKarte = (() => {
       return { columns: "full", rows: "auto" };
     }
     setConfig(config) {
-      if (config.script && !/^script\.[a-z0-9_]+$/.test(config.script)) throw new Error(tr("chat.error.script"));
-      const alt = this._config && `${this._config.script || ""}|${this._config.pipeline || ""}`;
+      const alt = this._config && (this._config.pipeline || "");
       // Kein Vorgabename hier: ohne eigenen Namen zeigt _n den übersetzten Vorgabenamen.
       this._config = { icon: STANDARD_ICON, schrift: "normal", dichte: "normal", ...config };
       if (this._root) {
-        if (alt !== `${this._config.script || ""}|${this._config.pipeline || ""}`) {
+        if (alt !== (this._config.pipeline || "")) {
           this._pipe = null;
           this._ladePipeline();
           this._ladeGespraech();
@@ -400,16 +375,12 @@ const PebbleChatKarte = (() => {
     get _n() {
       return this._eigenerName || tr("chat.default_name");
     }
-    /** Skript-Gegenstelle (z. B. Lumo-Gate) oder null = Assistent über die Pipeline. */
-    get _skript() {
-      return this._config?.script || null;
-    }
     /**
      * Better Assist bringt Admin-Modus, Freigaben und Protokoll mit. Erkannt an seiner Schnittstelle
      * (better_assist/ui antwortet), bei älteren Ständen an seinem Admin-Schalter.
      */
     get _ba() {
-      return !this._skript && (!!this._baUi || !!this._hass?.states?.[BA_SCHALTER]);
+      return !!this._baUi || !!this._hass?.states?.[BA_SCHALTER];
     }
     /** Älterer Stand von Better Assist mit Admin-Schalter-Entität. */
     get _baSchalter() {
@@ -434,10 +405,8 @@ const PebbleChatKarte = (() => {
       this.toggleAttribute("dunkel", !!hass.themes?.darkMode);
       if (this._todoCard) this._todoCard.hass = hass;
       for (const el of this._haCards.values()) hassGeben(el, hass);
-      if (!this._skript) {
-        this._baHass(hass);
-        if (!this._baUiVersucht) this._baUiLaden();
-      }
+      this._baHass(hass);
+      if (!this._baUiVersucht) this._baUiLaden();
     }
 
     _init() {
@@ -483,16 +452,12 @@ const PebbleChatKarte = (() => {
         .forEach((b) => b.addEventListener("click", () => this._setTab(this._tab === b.dataset.tab ? "chat" : b.dataset.tab)));
       $("new").addEventListener("click", () => {
         // Mit Better Assist bleibt der Verlauf erhalten (ein Faden je Nutzer); nur der Admin-Modus fragt nach.
-        if (this._skript && !confirm(tr("chat.confirm.new") + tr("chat.confirm.new_admin"))) return;
-        if (this._skript) localStorage.setItem(gidKey(this._skript), neueId());
-        else localStorage.removeItem(this._speicherKey);
+        localStorage.removeItem(this._speicherKey);
         this._ladeGespraech();
         // Bewusst neues Thema: nicht den Verlauf vom Server zurückholen; die nächste Frage schickt new_topic.
-        if (!this._skript) {
-          this._lokal.neu = true;
-          this._lokal.thema = true;
-          this._speichern();
-        }
+        this._lokal.neu = true;
+        this._lokal.thema = true;
+        this._speichern();
       });
       $("admin").addEventListener("click", () => this._setAdmin(!this._adminAn()));
       $("deep").addEventListener("click", () => this._tiefSchalten(!this._lokal?.tief));
@@ -554,7 +519,6 @@ const PebbleChatKarte = (() => {
           if (this._call_on) this._gespraechEnde();
           return;
         }
-        if (this._skript && !this._busy) this._call({ aktion: "status" }, { busy: false });
       };
       document.addEventListener("visibilitychange", this._sichtbarFn);
       ta.addEventListener("keydown", (e) => {
@@ -581,8 +545,7 @@ const PebbleChatKarte = (() => {
         if (act === "ja") this._decide(id, true);
         if (act === "nein") this._decide(id, false);
         if (act === "zurueck" && confirm(tr("chat.confirm.undo"))) {
-          if (this._skript) this._call({ aktion: "rueckgaengig", id });
-          else this._baDienst("undo", { proposal_id: id }, "chat.undone");
+          this._baDienst("undo", { proposal_id: id }, "chat.undone");
         }
         if (act === "diff") b.closest(".prop").classList.toggle("open");
         if (act === "kopieren") {
@@ -663,19 +626,12 @@ const PebbleChatKarte = (() => {
       if (this._ba) this._baLaden();
     }
 
-    /** Gespräch laden: beim Skript vom Skript (Status), beim Assistenten aus dem Browser. */
+    /** Gespräch aus dem Browser laden; mit Better Assist holt _histLaden danach den Verlauf vom Server. */
     _ladeGespraech() {
       this._haCards.clear();
       this._chatHtml = null;
       this._state = null;
       this._live = null;
-      if (this._skript) {
-        this._gid = localStorage.getItem(gidKey(this._skript)) || neueId();
-        localStorage.setItem(gidKey(this._skript), this._gid);
-        this._render();
-        this._call({ aktion: "status" });
-        return;
-      }
       let l = null;
       try {
         l = JSON.parse(localStorage.getItem(this._speicherKey) || "null");
@@ -696,7 +652,6 @@ const PebbleChatKarte = (() => {
 
     /** Gesprächs-ID aus der Konfiguration (conversation_id) oder aus der Adresse (?conversation_id= bzw. ?conversation=). */
     _startGespraech() {
-      if (this._skript) return null;
       const q = new URLSearchParams(location.search);
       const id = this._config?.conversation_id || q.get("conversation_id") || q.get("conversation");
       return typeof id === "string" && /^[\w.:-]{1,80}$/.test(id) ? id : null;
@@ -742,16 +697,15 @@ const PebbleChatKarte = (() => {
     _applyOptions() {
       const c = this._config || {};
       if (this._$) {
-        const skript = !!this._skript;
         this._$("name").textContent = this._n;
         this._$("avatar").setAttribute("icon", c.icon || STANDARD_ICON);
-        // Admin, Verbrauch, Protokoll, Aktualisieren und Bilder gibt es nur mit einer Skript-Gegenstelle.
-        for (const id of ["admin", "tablog"]) this._$(id).hidden = !skript && !this._ba;
+        // Admin-Modus und Protokoll gibt es nur mit Better Assist.
+        for (const id of ["admin", "tablog"]) this._$(id).hidden = !this._ba;
         // Neuer Stand: Admin-Knopf nur für Admins und nur, wenn die Werkzeuge erst eingeschaltet werden müssen.
-        if (!skript && this._ba && !this._baSchalter) this._$("admin").hidden = !(this._baUi?.is_admin && this._baStand?.adminSchalter);
+        if (this._ba && !this._baSchalter) this._$("admin").hidden = !(this._baUi?.is_admin && this._baStand?.adminSchalter);
         // Der Chat-Knopf führt aus Protokoll und „Für später“ zurück; ohne diese Ansichten braucht es ihn nicht.
-        this._$("tabchat").hidden = !skript && !this._ba && !c.todo;
-        if (!skript && !this._ba && this._tab === "log") this._tab = "chat"; // mit Better Assist bleibt das Protokoll offen
+        this._$("tabchat").hidden = !this._ba && !c.todo;
+        if (!this._ba && this._tab === "log") this._tab = "chat"; // mit Better Assist bleibt das Protokoll offen
         this._renderMode();
         this._tiefPruefen();
         if (!this._call_on && !this._rec) this._platzhalter(tr("chat.placeholder", { name: this._n }));
@@ -832,38 +786,6 @@ const PebbleChatKarte = (() => {
       this._zumEnde?.(true);
     }
 
-    async _call(daten, { busy } = {}) {
-      const nr = (this._anfrageNr = (this._anfrageNr || 0) + 1);
-      const wartend = busy ?? daten.aktion === "nachricht";
-      if (wartend) {
-        this._busy = true;
-        this._render();
-      }
-      try {
-        const r = await this._hass.callWS({
-          type: "call_service",
-          domain: "script",
-          service: this._config.script.split(".")[1],
-          service_data: { daten: { gespraech: this._gid, ...daten } },
-          return_response: true,
-        });
-        const res = r?.response ?? {};
-        if (res.fehler) throw new Error(res.fehler);
-        // Ältere Antworten (z. B. ein langsamer Status vom Laden) dürfen neuere nicht überschreiben.
-        if (res.verlauf && nr >= (this._angewandt || 0)) {
-          this._state = res;
-          this._angewandt = nr;
-        } else if (daten.aktion !== "status") await this._call({ aktion: "status" }, { busy: false });
-        if (res.ok === false && res.text) this._toast(res.text);
-        if (typeof res.oeffnen === "string" && res.oeffnen.startsWith("/")) setTimeout(() => this._oeffnen(res.oeffnen), 900);
-      } catch (e) {
-        this._toast(e?.message || String(e));
-      } finally {
-        if (wartend) this._busy = false;
-        this._render();
-      }
-    }
-
     /** HA-Seite öffnen wie ein Klick in der Seitenleiste (ohne Neuladen). */
     _oeffnen(pfad) {
       if (this._call_on) this._gespraechEnde();
@@ -872,8 +794,7 @@ const PebbleChatKarte = (() => {
     }
 
     _decide(id, ja) {
-      if (!this._skript) return this._baDienst("decide", { proposal_id: id, approve: ja }, ja ? "chat.applied" : "chat.rejected");
-      this._call({ aktion: "entscheiden", id, ja, erklaeren: !ja }, { busy: !ja });
+      return this._baDienst("decide", { proposal_id: id, approve: ja }, ja ? "chat.applied" : "chat.rejected");
     }
 
     async _send() {
@@ -884,10 +805,7 @@ const PebbleChatKarte = (() => {
       ta.style.height = "auto";
       this._pending = { text };
       const vorher = this._state?.verlauf?.length ?? 0;
-      // Vorlesen gibt es nur im Telefonmodus – ein Diktat per Mikrofon wird nie vorgelesen.
-      const sprache = !!this._call_on;
-      if (this._skript) await this._call({ aktion: "nachricht", text, ...(sprache ? { sprache: true } : {}) });
-      else await this._frage(text);
+      await this._frage(text);
       this._pending = null;
       this._render();
       const neu = (this._state?.verlauf ?? []).slice(vorher).filter((m) => m.rolle === "lumo");
@@ -1130,7 +1048,7 @@ const PebbleChatKarte = (() => {
 
     /** Gründlich-Agent zum Alltagsagenten ermitteln; ohne (oder bei älteren Ständen) keine Taste. */
     async _tiefPruefen() {
-      if (this._skript || !this._baUi) {
+      if (!this._baUi) {
         this._tiefZiel = null;
         return this._tiefZeigen();
       }
@@ -1778,7 +1696,7 @@ const PebbleChatKarte = (() => {
 
     /** Verlauf vom Server holen. Quelle ist der Server, localStorage ist nur Zwischenspeicher. */
     async _histLaden() {
-      if (this._skript || this._histAus || !this._hass) return;
+      if (this._histAus || !this._hass) return;
       const id = this._lokal.id;
       try {
         const liste = await this._hass.callWS({ type: "better_assist/history/list" });
@@ -1838,7 +1756,7 @@ const PebbleChatKarte = (() => {
     }
 
     async _histAnhaengen(message) {
-      if (this._skript || this._histAus || !this._histDa) return;
+      if (this._histAus || !this._histDa) return;
       try {
         await this._hass.callWS({
           type: "better_assist/history/append",
@@ -1874,7 +1792,7 @@ const PebbleChatKarte = (() => {
       return zugriffHtml(k, `${i}:${j}`, { admin: k.admin ?? !!this._hass?.user?.is_admin, bot: this._botName(), hass: this._hass });
     }
 
-    /** Name des Assistenten für „Toni möchte lesen“: eigener Name der Karte, sonst der Name des Agenten. */
+    /** Name des Assistenten für „… möchte lesen“: eigener Name der Karte, sonst der Name des Agenten. */
     _botName() {
       if (this._eigenerName) return this._eigenerName;
       const id = this._config?.agent_id || this._agentGemerkt;
@@ -2024,22 +1942,18 @@ const PebbleChatKarte = (() => {
     _setAdmin(on) {
       const admin = this._adminAn();
       if (on === admin) return;
-      const was = tr(this._skript ? "chat.admin.what_script" : "chat.admin.what");
+      const was = tr("chat.admin.what");
       if (on && !confirm(tr("chat.admin.confirm", { name: this._n, what: was }))) return;
-      if (!this._skript && this._baSchalter) {
+      if (this._baSchalter) {
         this._hass
           .callService("switch", on ? "turn_on" : "turn_off", { entity_id: BA_SCHALTER })
           .catch((e) => this._toast(e?.message || String(e)));
         return;
       }
-      if (!this._skript) {
-        this._hass
-          .callWS({ type: "better_assist/admin_mode", on })
-          .then(() => this._baLaden())
-          .catch((e) => this._toast(e?.message || String(e)));
-        return;
-      }
-      this._call({ aktion: "modus", admin: on });
+      this._hass
+        .callWS({ type: "better_assist/admin_mode", on })
+        .then(() => this._baLaden())
+        .catch((e) => this._toast(e?.message || String(e)));
     }
 
     _setTab(t) {
@@ -2047,7 +1961,6 @@ const PebbleChatKarte = (() => {
       this._chatHtml = null;
       this._root.querySelectorAll("header [data-tab]").forEach((b) => b.classList.toggle("on", b.dataset.tab === t));
       this._render();
-      if (t === "log" && this._skript) this._call({ aktion: "status" }, { busy: false });
       if (t === "log" && this._ba) this._baLaden(true);
       if (t === "chat") this._zumEnde(true);
     }
@@ -2077,25 +1990,9 @@ const PebbleChatKarte = (() => {
       btn.setAttribute("aria-pressed", String(admin));
       btn.querySelector("ha-icon")?.setAttribute("icon", admin ? "mdi:shield-edit" : "mdi:shield-outline");
       this._root.querySelector(".wrap").classList.toggle("is-admin", admin);
-      const sub = this._config.subtitle || (this._skript ? "" : this._pipeName || "");
+      const sub = this._config.subtitle || this._pipeName || "";
       const rest = admin ? Math.max(1, Math.ceil((s.adminBis - Date.now()) / 60000)) : 0;
       this._$("sub").textContent = this._busy ? tr("chat.typing") : admin ? tr("chat.admin.sub", { min: rest }) : sub;
-    }
-
-    /** Verbrauch (nur Skript-Gegenstelle): steht im Protokoll, nicht mehr im Kopf.
-     *  Bewusst nicht übersetzt: der Skript-Modus (Lumo-Gate) fällt bald weg. */
-    _verbrauchHtml() {
-      const v = this._state?.verbrauch;
-      if (!v || !this._hass) return "";
-      const auto = Number(v.heute ?? this._hass.states["sensor.lumo_anfragen_heute"]?.state);
-      const grenze = Number(v.grenze) || 0;
-      const pct = grenze ? Math.min(100, Math.round((auto / grenze) * 100)) : 0;
-      const eigene = `${esc(this._n)}: ${esc(v.werkstatt)}${v.werkstattLimit ? ` von ${esc(v.werkstattLimit)}` : ""} Anfragen heute${v.werkstattLimit ? "" : " (ohne Grenze)"}`;
-      const automationen =
-        Number.isFinite(auto) && grenze
-          ? `<div class="vz"><span>Automationen: ${auto} von ${grenze} Anfragen am Tag</span><div class="bar ${pct > 80 ? "warn" : ""}"><i style="width:${pct}%"></i></div></div>`
-          : "";
-      return `<div class="verbrauch"><div class="vz"><span>${eigene}</span></div>${automationen}</div>`;
     }
 
     /** Platzhalter nur bei Änderung setzen: Neu gesetzt springt auf iOS sonst der Cursor im Feld. */
@@ -2171,7 +2068,7 @@ const PebbleChatKarte = (() => {
           return out.push(
             `<div class="sys">${esc(m.text)}${m.zugUndo && Date.now() - m.t < 864e5 ? ` <button class="zundo" data-act="zug-undo" data-id="${i}">${esc(tr("chat.access.undo"))}</button>` : ""}${chips(m.chips, undoable)}</div>`,
           );
-        const me = m.rolle === "ich" || m.rolle === "jannik";
+        const me = m.rolle === "ich";
         const bilder = m.bilder
           ? `<div class="imgnote"><ha-icon icon="mdi:image-outline"></ha-icon> ${esc(tr("chat.images", { n: m.bilder }))}</div>`
           : "";
@@ -2220,7 +2117,7 @@ const PebbleChatKarte = (() => {
       else if (this._busy)
         out.push(`<div class="msg lumo">${dot}<div class="col"><div class="bubble typing"><i></i><i></i><i></i></div></div></div>`);
       const vorname = this._config.user_name || String(this._hass?.user?.name || "").split(" ")[0];
-      const einladung = esc(tr("chat.invite") + (this._skript && this._state?.modus ? tr("chat.invite_admin") : ""));
+      const einladung = esc(tr("chat.invite"));
       const gruss = tr("chat.greeting", { vorname: vorname ? esc(vorname) : "", bot: this._eigenerName ? esc(this._eigenerName) : "" });
       const html = out.length
         ? `<div class="chat">${out.join("")}</div>`
@@ -2290,7 +2187,7 @@ const PebbleChatKarte = (() => {
     _renderLog(main) {
       const v = this._state?.protokollAnsicht;
       if (!v) {
-        main.innerHTML = `<h3 class="vt">${esc(tr("chat.log"))}</h3><p class="small hint">${esc(tr(this._ba ? "chat.loading" : "chat.log_needs_gate"))}</p>`;
+        main.innerHTML = `<h3 class="vt">${esc(tr("chat.log"))}</h3><p class="small hint">${esc(tr("chat.loading"))}</p>`;
         return;
       }
       const heute = new Date();
@@ -2327,7 +2224,7 @@ const PebbleChatKarte = (() => {
         [tr("chat.changed"), k.geaendert],
         [tr("chat.rejected"), k.abgelehnt],
       ];
-      main.innerHTML = `<h3 class="vt">${esc(tr("chat.log"))}</h3>${this._verbrauchHtml()}<div class="pkopf">${kacheln.map(([l, w]) => `<div><small>${esc(l)}</small><b>${esc(w)}</b></div>`).join("")}</div>
+      main.innerHTML = `<h3 class="vt">${esc(tr("chat.log"))}</h3><div class="pkopf">${kacheln.map(([l, w]) => `<div><small>${esc(l)}</small><b>${esc(w)}</b></div>`).join("")}</div>
 <div class="plist">${zeilen || `<p class="small hint">${esc(tr("chat.nothing_changed", { name: this._n }))}</p>`}</div>`;
     }
 
@@ -2628,7 +2525,7 @@ const PebbleChatKarte = (() => {
     const grid = (cards) => ({ type: "grid", columns: 2, square: false, cards });
     switch (k.typ) {
       case "eigene":
-        return k.konfig; // vom Gate geprüft: nur erlaubte Typen, keine Aktionen/Vorlagen/JS
+        return k.konfig; // vom Assistenten geprüft: nur erlaubte Typen, keine Aktionen/Vorlagen/JS
       case "diagramm":
         return diagrammConfig(k, hass, false, el);
       case "statistik":
@@ -3536,8 +3433,6 @@ header #admin.on{background:color-mix(in srgb,var(--pb-rot) 14%,transparent);col
 header #talk{color:var(--pb-akzent-text)}
 header .icon:disabled{opacity:.35;cursor:default}
 .vt{margin:6px 8px 10px;font-size:20px;font-weight:700}
-.verbrauch{display:flex;flex-direction:column;gap:6px;margin:0 8px 14px;font-size:13px;color:var(--pb-text2)}
-.vz{display:flex;align-items:center;gap:10px;justify-content:space-between}
 .avatar{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;background:var(--pb-akzent-fuell);color:var(--pb-akzent-auf);flex:none;box-shadow:0 4px 14px color-mix(in srgb,var(--pb-akzent) 35%,transparent)}
 .avatar ha-icon{--mdc-icon-size:24px}
 .is-admin .avatar{background:var(--pb-rot);color:var(--pb-auf-farbe);box-shadow:0 4px 14px color-mix(in srgb,var(--pb-rot) 35%,transparent)}
