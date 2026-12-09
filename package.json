@@ -1,6 +1,6 @@
 {
   "name": "pebble-cards",
-  "version": "1.0.0-rc.39",
+  "version": "1.0.0",
   "private": true,
   "description": "Calm, Apple-like cards for Home Assistant dashboards – visual editor, themeable, light and dark",
   "type": "module",

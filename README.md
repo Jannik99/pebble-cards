@@ -8,8 +8,8 @@ Calm, Apple-like cards for Home Assistant dashboards. Every card is solid, uses 
 The cards take colours, radius and shadow from **any** Home Assistant theme. You can fine-tune them with your own `--pebble-*` variables. **Every card can be set up in the visual editor**, so you do not need YAML.
 
 <p align="center">
-  <img src="docs/images/dashboard-light.png" alt="Pebble Cards dashboard in light mode" width="49%">
-  <img src="docs/images/dashboard-dark.png" alt="Pebble Cards dashboard in dark mode" width="49%">
+  <img src="https://raw.githubusercontent.com/Jannik99/pebble-cards/main/docs/images/dashboard-light.png" alt="Pebble Cards dashboard in light mode" width="49%">
+  <img src="https://raw.githubusercontent.com/Jannik99/pebble-cards/main/docs/images/dashboard-dark.png" alt="Pebble Cards dashboard in dark mode" width="49%">
 </p>
 
 ## Installation
@@ -34,7 +34,7 @@ Open a dashboard in edit mode. Select **Add card** and search for **Pebble**. Ev
 
 The cards adapt to narrow screens:
 
-<p align="center"><img src="docs/images/phone-light.png" alt="Pebble Cards on a phone" width="260"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Jannik99/pebble-cards/main/docs/images/phone-light.png" alt="Pebble Cards on a phone" width="260"></p>
 
 ## Cards
 
@@ -96,11 +96,10 @@ All cards use the type `custom:<name>`. The examples show the minimum configurat
 
 ### Assistant
 
-| Card                       | What it does                                                                                                                                       | Minimal example                             |
-| -------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
-| `pebble-chat-card`         | Full-page chat with any Assist conversation agent. Answers stream in, devices appear as cards, and it supports voice and a hands-free call mode    | `pipeline: ""` (empty = preferred pipeline) |
-| `pebble-chat-bar`          | Compact input bar for any dashboard. Shows only the latest question and answer with at most one card, and follow-ups stay in the same conversation | `type: custom:pebble-chat-bar`              |
-| `pebble-assistant-section` | Area of a dashboard that the assistant fills from its daily plan. Live cards for “now” sit on top and appear in real time                          | `section_id: wand`                          |
+| Card               | What it does                                                                                                                                       | Minimal example                             |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------- |
+| `pebble-chat-card` | Full-page chat with any Assist conversation agent. Answers stream in, devices appear as cards, and it supports voice and a hands-free call mode    | `pipeline: ""` (empty = preferred pipeline) |
+| `pebble-chat-bar`  | Compact input bar for any dashboard. Shows only the latest question and answer with at most one card, and follow-ups stay in the same conversation | `type: custom:pebble-chat-bar`              |
 
 The chat card only uses the standard Assist API (`assist_pipeline/run`). It works with every conversation agent, for example OpenAI, Ollama or Google. Devices the assistant switched or read appear as cards, histories as charts, and refused actions as hints. Links can be opened, and tables become small cards. The browser stores the conversation. Place the card in a **panel view** for the best result. The microphone needs HTTPS.
 
@@ -113,42 +112,15 @@ todo: todo.later # optional "Later" tab with a to-do list
 
 The chat bar asks the same Assist pipeline from any dashboard and shows the answer below the bar, in a pop-up or on your chat page. If the agent asks for confirmation or reports its activity, the bar shows both.
 
-<img src="docs/images/chat-bar.png" alt="Chat bar with a confirmation" width="360">
+<img src="https://raw.githubusercontent.com/Jannik99/pebble-cards/main/docs/images/chat-bar.png" alt="Chat bar with a confirmation" width="360">
 
-#### Assistant section
+### TV
 
-The assistant section is a container. It never calls a model: it only reads a finished plan that [Better Assist](https://github.com/Jannik99/better-assist) puts together once or twice a day for each area.
+| Card             | What it does                                                                                                                                                                        | Minimal example               |
+| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------- |
+| `pebble-tv-card` | Invisible helper for TVs and monitors: remote-control navigation (arrow keys jump between elements, OK activates, Back closes dialogs), night mode, zoom and an animated background | `type: custom:pebble-tv-card` |
 
-- **Header:** the assistant's sentence (simple Markdown, **bold** in the accent colour) and “Put together at … · next round …”.
-- **Now:** cards from `live` appear in real time when their `visibility` conditions are met. They always come before the assistant's cards. No model is involved.
-- **Plan:** the assistant's cards as a grid, sorted by `priority`, with `columns` (1–4, or `size` S/M/L/XL) as the column span. Each card can have its own `visibility` (standard Home Assistant conditions: `state`, `numeric_state`, `time`, `screen`, `user`, `and`, `or`, `not`).
-- **Feedback:** hover a card (or long-press it on a touch screen) for “Why?”, “Always show” (or “Don’t pin”) and “Not anymore”. The card sends the feedback to Better Assist and dims or marks the card at once.
-- **No plan or an invalid plan:** the last valid plan (remembered in the browser) stays. Without one, or when the section is turned off in Better Assist, `default_cards` are shown.
-- **No planning in Home Assistant:** when the WebSocket commands are unknown (`unknown_command`, for example a Better Assist version without section planning), the card forgets the remembered plan and shows the live cards and `default_cards` with the note “Assistant planning is not available”.
-
-```yaml
-type: custom:pebble-assistant-section
-section_id: wand # section in Better Assist
-runs: ["06:00", "14:00"] # planning times, for “next round”
-columns: 2 # grid columns (2 on narrow screens anyway)
-show_header: true
-feedback: true
-live: # any cards with visibility conditions
-  - type: custom:pebble-notice-card
-    title: Dishwasher done
-    entity: sensor.dishwasher_state
-    visibility:
-      - condition: state
-        entity: sensor.dishwasher_state
-        state: finished
-default_cards: # {card, size} or plain card configs
-  - size: 4
-    card:
-      type: custom:pebble-agenda-card
-      calendars: [calendar.home]
-```
-
-The plan comes over the WebSocket API: `better_assist/dashboard/get {section_id}` and the subscription `better_assist/dashboard/subscribe {section_id}`. Its shape is `{section_id, headline, cards: [{id, card, size, columns, priority, reason, visibility?, pinned?}], updated, last_run, feedback: {pinned, hidden}}`. Feedback goes to `better_assist/dashboard/feedback {section_id, card_id, action: "pin" | "unpin" | "hide"}`; the answer is the updated plan. Better Assist plans with the action `better_assist.plan_dashboard_section`, for example from an automation at 06:00 and 14:00. For testing, put a fixed plan under `plan:`.
+Add the card to a view, and that view becomes TV-friendly while it is open. By default it only acts on TV browsers (webOS, Tizen, Android TV); `?tv=1` in the address forces it on, `?tv=0` turns it off. The built-in browser of LG webOS TVs does not pass arrow keys to web pages, so use a small app that opens your dashboard. A template for webOS is in [`extras/webos-app`](extras/webos-app). The **Pebble TV** theme from [pebble-theme](https://github.com/Jannik99/pebble-theme) is made for this.
 
 ## Works great with
 
@@ -197,13 +169,9 @@ My theme:
 
 The cards and editors follow the language of your Home Assistant user profile. English and German are included.
 
-## Upgrading from Glas cards (≤ 0.12)
-
-The old types `custom:glas-*-card` still work as aliases, so existing dashboards keep running. Only the new types appear in the card picker. Remove the old resource `/local/glas-karten/glas-karten.js`. Otherwise both files are loaded.
-
 ## Development
 
-The source is in `src/`. `node build.mjs` builds it into the single file `dist/pebble-cards.js`, without dependencies. Bump the version in `package.json`. Design rules and how to build a new card: see [DESIGN.md](DESIGN.md) (German).
+The source is in `src/`. `npm ci` and `npm run build` build it into the single file `dist/pebble-cards.js`; `npm test` renders every card and editor. See [CONTRIBUTING.md](CONTRIBUTING.md). Design notes (German): [DESIGN.md](DESIGN.md).
 
 ## License
 

@@ -14,7 +14,8 @@ window.loadCardHelpers = async () => ({
 // Das Bündel als klassisches Skript ausführen, wie HA es lädt (vor dem Sammeln der Tests: Typen kommen daraus).
 new Function(readFileSync(join(dirname(fileURLToPath(import.meta.url)), "../dist/pebble-cards.js"), "utf8"))();
 
-const typen = () => window.customCards.map((k) => k.type);
+// Alle Karten im Kartenpicker, dazu registrierte Karten, die dort bewusst fehlen.
+const typen = () => [...window.customCards.map((k) => k.type), "pebble-assistant-section"];
 
 describe("Registrierung", () => {
   it("meldet alle Karten im Kartenpicker an", () => {

@@ -1,7 +1,7 @@
 /* ───────────────────────── Registrierung ─────────────────────────
  * Neue Karte hinzufügen: Klasse in src/ anlegen (erbt von PebbleKarte), hier eintragen, `node build.mjs`.
  * Spalten: Typ, alter Typ aus der Zeit als „Glas-Karten“ (bleibt als Alias registriert, damit bestehende
- * Dashboards weiterlaufen; erscheint nicht im Kartenpicker), Klasse, Vorschau.
+ * Dashboards weiterlaufen; erscheint nicht im Kartenpicker), Klasse, Vorschau, im Kartenpicker (Standard: ja).
  * Name und Beschreibung im Picker stehen oben unter picker.<typ ohne pebble-/-card> und werden beim Öffnen übersetzt.
  */
 texte({
@@ -162,16 +162,17 @@ const KARTEN = [
   // Assistent
   ["pebble-chat-card", "glas-chat-card", PebbleChatKarte, false],
   ["pebble-chat-bar", null, PebbleChatLeiste, false],
-  ["pebble-assistant-section", null, PebbleAssistentBereich, false],
+  // Ohne Planungsquelle (Better Assist plant keine Bereiche mehr): registriert, aber nicht im Kartenpicker.
+  ["pebble-assistant-section", null, PebbleAssistentBereich, false, false],
   // Fernseher
   ["pebble-tv-card", null, PebbleTvKarte, false],
 ];
 window.customCards = window.customCards || [];
-for (const [typ, alt, klasse, vorschau = true] of KARTEN) {
+for (const [typ, alt, klasse, vorschau = true, imPicker = true] of KARTEN) {
   if (!customElements.get(typ)) customElements.define(typ, klasse);
   // Eigene Unterklasse je Alias: Ein Konstruktor darf nur unter einem Namen registriert sein.
   if (alt && !customElements.get(alt)) customElements.define(alt, class extends klasse {});
-  if (!window.customCards.some((k) => k.type === typ)) {
+  if (imPicker && !window.customCards.some((k) => k.type === typ)) {
     // Getter statt fester Texte: Der Kartenwähler liest sie erst beim Öffnen, also in der dann gültigen Profilsprache.
     const schl = "picker." + typ.replace(/^pebble-|-card$/g, "");
     window.customCards.push({
