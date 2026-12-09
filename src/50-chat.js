@@ -3446,7 +3446,7 @@ ${a.diff ? `<button class="link" data-act="diff">${esc(tr("chat.prop.diff"))}</b
     const diff = p.diff
       ? `<details class="vsd"><summary>${esc(tr("chat.prop.diff"))}</summary><pre class="diff">${diffHtml(p.diff)}</pre></details>`
       : "";
-    let status = "",
+    let status,
       knoepfe = "";
     const bis = p.undo_until ? new Date(p.undo_until) : null;
     if (p.status === "pending" || !p.status) {

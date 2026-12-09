@@ -12,3 +12,8 @@ updates:
     groups:
       dev-dependencies:
         dependency-type: development
+    ignore:
+      # happy-dom 21 rejects escaped quotes inside attribute selectors that browsers accept
+      # ([data-k="a\:b"]), which breaks the assistant section test. Re-check with the next major.
+      - dependency-name: happy-dom
+        versions: ["21.x"]
