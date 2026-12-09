@@ -49,10 +49,9 @@
   function parameter() {
     try { return JSON.parse((window.PalmSystem && window.PalmSystem.launchParams) || "{}") || {}; } catch (e) { return {}; }
   }
-  /* Über die Verlaufsliste aus dem Dashboard zurückgekommen (rote Taste)? Dann nicht wieder weiterleiten. */
-  function zurueckGekommen() {
-    try { var n = performance.getEntriesByType("navigation")[0]; return !!n && n.type === "back_forward"; } catch (e) { return false; }
-  }
+  /* Über die Verlaufsliste aus dem Dashboard zurückgekommen (rote Taste)? Dann nicht wieder weiterleiten. Erkennung über
+   * die Markierung #zurueck, die oeffnen() vor dem Weiterleiten setzt (webOS meldet auch beim App-Start „back_forward“). */
+  function zurueckGekommen() { return location.hash === "#zurueck"; }
   window.addEventListener("pageshow", function (e) { if (e.persisted) einstellungen(); });
   function gespeichert() {
     try { return JSON.parse(localStorage.getItem("pebbletv") || "null"); } catch (e) { return null; }
@@ -69,7 +68,11 @@
     if (!/^https?:\/\//i.test(cfg.url)) { einstellungen(); return; }
     $("ziel").textContent = cfg.url.replace(/^https?:\/\//, "") + (cfg.room ? " · " + cfg.room : "");
     // assign statt replace: Diese Seite bleibt im Verlauf, damit die rote Taste im Dashboard hierher zurückfindet.
-    timer = setTimeout(function () { if (!abbruch) location.assign(zielAdresse()); }, 2500);
+    timer = setTimeout(function () {
+      if (abbruch) return;
+      try { history.replaceState(null, "", "#zurueck"); } catch (e) {}
+      location.assign(zielAdresse());
+    }, 2500);
   }
   function einstellungen() {
     abbruch = true; clearTimeout(timer);
