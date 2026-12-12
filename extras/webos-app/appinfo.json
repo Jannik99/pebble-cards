@@ -1,6 +1,6 @@
 {
   "id": "io.github.jannik99.pebbletv",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "vendor": "Pebble Cards",
   "type": "web",
   "main": "index.html",

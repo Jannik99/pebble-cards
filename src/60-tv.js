@@ -11,7 +11,8 @@
  * Wirkt nur auf TV-Geräten (webOS, Tizen, Android TV …) oder überall, je nach Einstellung.
  * Adresse ?tv=1 erzwingt den TV-Modus in diesem Tab, ?tv=0 schaltet ihn ab (gilt bis zum Schließen des Tabs).
  * Tasten: Pfeile 37–40, OK 13, Zurück 461 (webOS) bzw. 10009 (Tizen); am Rechner Escape als Zurück.
- * Rote Taste (403) in der Pebble-TV-App: zurück zu deren Einstellungen.
+ * Rote Taste (403) in der Pebble-TV-App: zurück zu deren Einstellungen. Ebenso OK, wenn die App-Kachel erneut
+ * geöffnet wurde (Hinweis 5 s, für Fernbedienungen ohne Farbtasten).
  * Hinweis: Im eingebauten Browser von webOS-Fernsehern kommen keine Tasten bei der Seite an (dort steuert die
  * Fernbedienung einen Zeiger). Die Navigation braucht eine App, die HA lädt, z. B. extras/webos-app.
  */
@@ -166,6 +167,11 @@ const TvModus = {
         } catch (_) {}
         this._wecken();
         if (p.einstellungen && this._appEinstellungen()) return;
+        // Ohne Parameter (App-Kachel erneut geöffnet): kurz anbieten, mit OK in die App-Einstellungen zu gehen.
+        if (!Object.keys(p).length) {
+          this._einstellungenAnbieten();
+          return;
+        }
         const dash = location.pathname.split("/").filter(Boolean)[0];
         if (typeof p.pfad === "string" && p.pfad.startsWith("/")) this._gehe(p.pfad);
         else if (typeof p.seite === "string" && dash) this._gehe(`/${dash}/${encodeURIComponent(p.seite)}`);
@@ -511,6 +517,24 @@ const TvModus = {
   },
   /** Pebble-TV-App: Ihre Startseite öffnet das Dashboard mit location.assign und liegt daher am Anfang der
    * Verlaufsliste. Dorthin zurückspringen; die Startseite zeigt dann ihre Einstellungen statt weiterzuleiten. */
+  /** Hinweis „OK: Einstellungen“ für 5 s; OK in dieser Zeit öffnet die Einstellungen der Pebble-TV-App. */
+  _einstellungenAnbieten() {
+    if (!window.PalmSystem || history.length < 2) return;
+    if (!this._hinweis) {
+      this._hinweis = document.createElement("div");
+      this._hinweis.style.cssText =
+        "position:fixed;left:50%;bottom:6vh;transform:translateX(-50%);z-index:10000;padding:18px 36px;border-radius:18px;" +
+        "background:rgba(28,28,30,.92);color:#F5F5F7;font:500 30px system-ui,sans-serif;box-shadow:0 8px 40px rgba(0,0,0,.5)";
+      this._hinweis.textContent = "Pebble TV – OK drücken für Einstellungen";
+      document.body.appendChild(this._hinweis);
+    }
+    this._hinweis.hidden = false;
+    this._hinweisBis = Date.now() + 5000;
+    clearTimeout(this._hinweisT);
+    this._hinweisT = setTimeout(() => {
+      if (this._hinweis) this._hinweis.hidden = true;
+    }, 5000);
+  },
   _appEinstellungen() {
     if (!window.PalmSystem || history.length < 2) return false;
     history.go(-(history.length - 1));
@@ -524,8 +548,10 @@ const TvModus = {
       this._wecken();
       return;
     }
-    // Rote Taste (webOS 403): zurück zu den Einstellungen der Pebble-TV-App.
-    if (e.keyCode === 403 && this._appEinstellungen()) {
+    // Rote Taste (webOS 403) oder OK während des Hinweises nach erneutem App-Start: zurück zu den App-Einstellungen.
+    const hinweis = e.keyCode === 13 && this._hinweisBis > Date.now();
+    if ((e.keyCode === 403 || hinweis) && this._appEinstellungen()) {
+      this._hinweisBis = 0;
       e.preventDefault();
       e.stopPropagation();
       return;
