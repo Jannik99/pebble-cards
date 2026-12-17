@@ -126,6 +126,10 @@ const PebbleChatKarte = (() => {
     ],
     "chat.error": ["Error", "Fehler"],
     "chat.failed": ["failed", "fehlgeschlagen"],
+    "chat.save_invalid": [
+      "The assistant asked to save something unexpected. Nothing was changed.",
+      "Der Assistent wollte etwas Unerwartetes speichern. Es wurde nichts geändert.",
+    ],
     "chat.no_answer": ["No response received.", "Keine Antwort erhalten."],
     "chat.not_allowed": ["not allowed", "nicht erlaubt"],
     "chat.approval_hint": [
@@ -1512,7 +1516,8 @@ const PebbleChatKarte = (() => {
           service_data: daten,
           return_response: true,
         });
-        const p = r?.response?.proposal ?? {};
+        let p = r?.response?.proposal ?? {};
+        if (p.save) p = await vorschlagSpeichern(this._hass, { ...p, id: p.id || daten.proposal_id });
         const fehler = p.status === "failed" ? p.error || tr("chat.failed") : "";
         this._lokal.verlauf.push({
           rolle: "system",
@@ -3398,6 +3403,30 @@ ${p.reason ? `<div class="vsr">${esc(p.reason)}</div>` : ""}${kurz}${warn}${diff
   }
 
   /** Knopf einer Vorschlagskarte ausführen; liefert den neuen Stand des Vorschlags (oder den alten). */
+  /**
+   * Better Assist ab 1.1.0 schreibt keine Dateien selbst. Braucht ein Knopf eine Dateiänderung, kommt der Vorschlag
+   * mit save {method, path, data} zurück: die Karte sendet das mit dem Login der Person über die Config-API von HA
+   * (wie der Automationseditor) und meldet es mit better_assist.saved zurück. Ohne save ist der Vorschlag fertig.
+   * Nur die Config-Pfade für Automationen, Skripte und Szenen sind erlaubt.
+   */
+  async function vorschlagSpeichern(hass, p) {
+    const save = p?.save;
+    if (!save || typeof save !== "object") return p;
+    const methode = String(save.method || "").toUpperCase();
+    if (!["POST", "DELETE"].includes(methode) || !/^config\/(automation|script|scene)\/config\/[\w-]+$/.test(save.path || ""))
+      throw new Error(tr("chat.save_invalid"));
+    await hass.callApi(methode, save.path, methode === "POST" ? (save.data ?? {}) : undefined);
+    const r = await hass.callWS({
+      type: "call_service",
+      domain: "better_assist",
+      service: "saved",
+      service_data: { proposal_id: p.id },
+      return_response: true,
+    });
+    const neu = (r?.response ?? r)?.proposal;
+    return neu && typeof neu === "object" ? { ...neu, id: neu.id || p.id } : p;
+  }
+
   async function vorschlagDienst(hass, p, v) {
     const [dienst, wert] = v.split("-");
     const daten = { proposal_id: p.id };
@@ -3412,7 +3441,7 @@ ${p.reason ? `<div class="vsr">${esc(p.reason)}</div>` : ""}${kurz}${warn}${diff
       return_response: true,
     });
     const neu = (r?.response ?? r)?.proposal;
-    return neu && typeof neu === "object" ? { ...neu, id: neu.id || p.id } : p;
+    return neu && typeof neu === "object" ? vorschlagSpeichern(hass, { ...neu, id: neu.id || p.id }) : p;
   }
 
   /** Float32 samples → 16-bit PCM at 16 kHz (downsampling if the browser ignored the rate) */

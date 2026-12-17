@@ -2,6 +2,12 @@
 
 All notable changes to Pebble Cards. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.0.2
+
+### Changed
+
+- Proposals and drafts with Better Assist 1.1.0: Better Assist no longer writes configuration files itself. When a button needs a file change, the chat card and the chat bar save it with your own login through Home Assistant's config API (like the automation editor) and then report it with `better_assist.saved`. Only the config paths for automations, scripts and scenes are accepted. Older versions of Better Assist work as before.
+
 ## 1.0.1
 
 ### Security

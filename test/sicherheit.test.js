@@ -65,3 +65,52 @@ describe("Karten aus Werkzeug-Ergebnissen", () => {
     );
   });
 });
+
+// Better Assist 1.1.0: Vorschläge speichert die Karte über die Config-API (save → callApi → better_assist.saved).
+describe("Vorschläge speichern", () => {
+  const { vorschlagDienst } = customElements.get("pebble-chat-card").helfer;
+  const fakeHass = (antwort) => {
+    const aufrufe = [];
+    return {
+      aufrufe,
+      callApi: async (...a) => aufrufe.push(["api", ...a]),
+      callWS: async (m) => {
+        aufrufe.push(["ws", m.service, m.service_data]);
+        return { response: { proposal: m.service === "saved" ? { id: "p1", status: "applied" } : antwort } };
+      },
+    };
+  };
+
+  it("sendet save mit dem eigenen Login und meldet saved", async () => {
+    const save = { method: "post", path: "config/automation/config/abc", data: { alias: "x" } };
+    const hass = fakeHass({ id: "p1", status: "pending", save });
+    const neu = await vorschlagDienst(hass, { id: "p1" }, "decide-1");
+    expect(hass.aufrufe).toEqual([
+      ["ws", "decide", { proposal_id: "p1", approve: true }],
+      ["api", "POST", "config/automation/config/abc", { alias: "x" }],
+      ["ws", "saved", { proposal_id: "p1" }],
+    ]);
+    expect(neu.status).toBe("applied");
+  });
+  it("löscht ohne Body", async () => {
+    const hass = fakeHass({ id: "p1", status: "applied", save: { method: "delete", path: "config/automation/config/abc" } });
+    await vorschlagDienst(hass, { id: "p1" }, "undo");
+    expect(hass.aufrufe[1]).toEqual(["api", "DELETE", "config/automation/config/abc", undefined]);
+  });
+  it("ohne save ist der Vorschlag fertig", async () => {
+    const hass = fakeHass({ id: "p1", status: "rejected" });
+    expect((await vorschlagDienst(hass, { id: "p1" }, "decide-0")).status).toBe("rejected");
+    expect(hass.aufrufe).toHaveLength(1);
+  });
+  it("lehnt fremde Pfade und Methoden ab, ohne etwas zu senden", async () => {
+    for (const save of [
+      { method: "post", path: "config/core/update", data: {} },
+      { method: "post", path: "config/automation/config/../../x", data: {} },
+      { method: "put", path: "config/automation/config/abc", data: {} },
+    ]) {
+      const hass = fakeHass({ id: "p1", status: "pending", save });
+      await expect(vorschlagDienst(hass, { id: "p1" }, "decide-1")).rejects.toThrow();
+      expect(hass.aufrufe.some((a) => a[0] === "api")).toBe(false);
+    }
+  });
+});
