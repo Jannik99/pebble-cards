@@ -2,6 +2,21 @@
 
 All notable changes to Pebble Cards. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/).
 
+## 1.0.1
+
+### Security
+
+- Chat card and chat bar: a card configuration in a tool result (`show` entry with `kind: "card"`) is now always checked before it is rendered, also for history stored in the browser. Only built-in card types and layout cards are allowed, templates, `card_mod`, `style` and unsafe actions are removed. Community cards (`custom:*`) are only accepted in answers from Better Assist, which checks them itself; from other conversation agents only Pebble cards, and not the picture, chat, assistant section or TV card. Thanks to @frenck for the review.
+
+### Fixed
+
+- README: the "Information" table renders on GitHub again.
+
+### Changed
+
+- README: install from the HACS store first; custom repository only as a fallback.
+- TV mode: the red key (or the start parameter `{"einstellungen": true}`) brings you back to the start screen of the webOS app. The webOS app template (1.0.4) gets the address at packing time (`extras/webos-app/pack.mjs`).
+
 ## 1.0.0
 
 First public release.

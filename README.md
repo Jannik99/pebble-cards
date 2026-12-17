@@ -16,9 +16,10 @@ The cards take colours, radius and shadow from **any** Home Assistant theme. You
 
 ### HACS (recommended)
 
-1. Open HACS → ⋮ → **Custom repositories**.
-2. Add `https://github.com/Jannik99/pebble-cards`. Set the type to **Dashboard**.
-3. Install **Pebble Cards**. HACS adds the dashboard resource for you.
+1. Open HACS and search for **Pebble Cards**.
+2. Select **Download**. HACS adds the dashboard resource for you.
+
+Until Pebble Cards is listed in the HACS default store, add it as a custom repository first: HACS → ⋮ → **Custom repositories**, enter `https://github.com/Jannik99/pebble-cards` and choose the type **Dashboard**.
 
 ### Manual
 
@@ -52,17 +53,17 @@ All cards use the type `custom:<name>`. The examples show the minimum configurat
 
 ### Information
 
-| Card | What it does | Minimal example |
-| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- | ---- | ------- | ---------------------- |
-| `pebble-notice-card` | Notice such as "Dishwasher done", with colour, optional progress ring and optional history graph in the background (`graph`, `graph_hours`) | `title: Dishwasher done` |
-| `pebble-sky-card` | Large animated weather for TVs and big screens: sky by weather and time of day, sun/moon arc, hourly curve with rain bars, light and dark mode (`appearance: auto | sun                                      | dark | light`) | `entity: weather.home` |
-| `pebble-agenda-card` | Today's events with colour bars and a line for tomorrow | `calendars: [calendar.family]` |
-| `pebble-entities-card` | Rows with icon, name and state | `entities: [sensor.outdoor_temperature]` |
-| `pebble-people-card` | People with picture, location and an "at home" dot | `entities: [person.alex]` |
-| `pebble-todo-card` | To-do list that updates live, with an optional "Clear completed" | `entity: todo.shopping_list` |
-| `pebble-weather-card` | Hourly strip with rain bars | `entity: weather.home` |
-| `pebble-news-card` | Summary and headlines from a sensor | `entity: sensor.news` |
-| `pebble-picture-card` | Image URL, camera or image entity, with caption | `image: /local/garden.jpg` |
+| Card                   | What it does                                                                                                                                                                                | Minimal example                          |
+| ---------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| `pebble-notice-card`   | Notice such as "Dishwasher done", with colour, optional progress ring and optional history graph in the background (`graph`, `graph_hours`)                                                 | `title: Dishwasher done`                 |
+| `pebble-sky-card`      | Large animated weather for TVs and big screens: sky by weather and time of day, sun/moon arc, hourly curve with rain bars, light and dark mode (`appearance: auto \| sun \| dark \| light`) | `entity: weather.home`                   |
+| `pebble-agenda-card`   | Today's events with colour bars and a line for tomorrow                                                                                                                                     | `calendars: [calendar.family]`           |
+| `pebble-entities-card` | Rows with icon, name and state                                                                                                                                                              | `entities: [sensor.outdoor_temperature]` |
+| `pebble-people-card`   | People with picture, location and an "at home" dot                                                                                                                                          | `entities: [person.alex]`                |
+| `pebble-todo-card`     | To-do list that updates live, with an optional "Clear completed"                                                                                                                            | `entity: todo.shopping_list`             |
+| `pebble-weather-card`  | Hourly strip with rain bars                                                                                                                                                                 | `entity: weather.home`                   |
+| `pebble-news-card`     | Summary and headlines from a sensor                                                                                                                                                         | `entity: sensor.news`                    |
+| `pebble-picture-card`  | Image URL, camera or image entity, with caption                                                                                                                                             | `image: /local/garden.jpg`               |
 
 ### Numbers and charts
 

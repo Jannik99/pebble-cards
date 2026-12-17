@@ -404,6 +404,7 @@ const PebbleChatLeiste = (() => {
       const k = this._a?.karte;
       if (!platz || !k) return;
       const cfg = kartenConfig(k, this._hass, this);
+      if (!cfg) return;
       const schl = JSON.stringify(cfg);
       if (this._karteSchl !== schl) {
         this._karteSchl = schl;
@@ -687,7 +688,15 @@ const PebbleChatLeiste = (() => {
           a.optionen = optionenAusKarten(r.cards);
           a.vorschlaege = vorschlaegeAusKarten(r.cards);
           a.events = baEvents(r.events);
-          this._delta(a, { role: "tool_result", tool_name: "show", tool_result: { show: r.cards ?? [] } }, geschaltet, gezeigt, schritte);
+          // Antwort von Better Assist (chat/send): dessen Karten sind geprüft.
+          this._delta(
+            a,
+            { role: "tool_result", tool_name: "show", tool_result: { show: r.cards ?? [] } },
+            geschaltet,
+            gezeigt,
+            schritte,
+            true,
+          );
           this._delta(
             a,
             {
@@ -778,7 +787,7 @@ const PebbleChatLeiste = (() => {
      * Ein chat_log_delta auswerten wie die Chat-Karte: Text, Werkzeugaufrufe (für Status und Aktivität),
      * Ergebnisse (show, done, denied) und eine Rückfrage (confirm).
      */
-    _delta(a, d, geschaltet, gezeigt, schritte) {
+    _delta(a, d, geschaltet, gezeigt, schritte, vertraut = false) {
       if (typeof d.content === "string") a.text += d.content;
       for (const t of d.tool_calls ?? []) {
         const name = t?.tool_name || t?.name;
@@ -797,7 +806,7 @@ const PebbleChatLeiste = (() => {
         gezeigt.verlaeufe.push({ typ: "verlauf", entity_ids: [daten.entity_id], stunden: daten.hours || 24 });
       const gesperrt = new Set(daten.skipped ?? []);
       for (const k of (daten.show ?? []).slice(0, 4)) {
-        const z = showEintrag(k, gesperrt);
+        const z = showEintrag(k, gesperrt, vertraut);
         if (z?.karte.typ === "freigabe") {
           a.zugriff = a.zugriff || z.karte;
           continue;

@@ -916,7 +916,8 @@ const PebbleChatKarte = (() => {
       if (optionen) antwort.optionen = optionen;
       const vorschlaege = vorschlaegeAusKarten(r.cards);
       if (vorschlaege.length) antwort.vorschlaege = vorschlaege;
-      this._delta(antwort, { role: "tool_result", tool_name: "show", tool_result: { show: r.cards ?? [] } }, geschaltet, gezeigt);
+      // Antwort von Better Assist (chat/send): dessen Karten sind geprüft.
+      this._delta(antwort, { role: "tool_result", tool_name: "show", tool_result: { show: r.cards ?? [] } }, geschaltet, gezeigt, true);
       this._delta(
         antwort,
         {
@@ -1103,7 +1104,7 @@ const PebbleChatKarte = (() => {
      * history → Verlauf; „show“ (Better Assist: Geräte, aus denen die Antwort stammt) → Wertkarte oder Verlauf.
      * did_you_mean und Fehlerzeilen sind nur fürs Modell und werden nicht gezeigt.
      */
-    _delta(antwort, d, geschaltet, gezeigt = { gelesen: [], verlaeufe: [], extra: [] }) {
+    _delta(antwort, d, geschaltet, gezeigt = { gelesen: [], verlaeufe: [], extra: [] }, vertraut = false) {
       if (typeof d.content === "string") antwort.text += d.content;
       if (d.role !== "tool_result") return;
       const r = d.tool_result ?? d.result ?? {};
@@ -1115,7 +1116,7 @@ const PebbleChatKarte = (() => {
         gezeigt.verlaeufe.push({ entity_ids: [daten.entity_id], stunden: daten.hours || 24 });
       const gesperrt = new Set(daten.skipped ?? []);
       for (const k of (daten.show ?? []).slice(0, 4)) {
-        const z = showEintrag(k, gesperrt);
+        const z = showEintrag(k, gesperrt, vertraut);
         if (!z) continue;
         if (z.wohin === "gelesen") gezeigt.gelesen.push(...z.karte.entity_ids);
         else gezeigt[z.wohin].push(z.karte);
@@ -2165,6 +2166,7 @@ const PebbleChatKarte = (() => {
             const k = m?.karten?.[Number(sj)];
             if (!k) continue;
             cfg = kartenConfig(k, this._hass, this);
+            if (!cfg) continue;
           }
           el = helpers.createCardElement(cfg);
           // Nachgeladene HA-Karten (statistics-graph, weather-forecast …) erst nach dem Laden neu anlegen.
@@ -2375,15 +2377,20 @@ const PebbleChatKarte = (() => {
   }
 
   /**
-   * Ein show-Eintrag von Better Assist → Karte der Chat-Karte.
+   * Ein show-Eintrag eines Werkzeugs → Karte der Chat-Karte.
    * wohin: 'gelesen' (zusammengefasste Wertkacheln), 'verlaeufe' oder 'extra'.
+   * vertraut: die Antwort kommt von Better Assist (chat/send, eigener Verlauf), das die Karten selbst prüft.
+   * Fertige Kartenkonfigurationen (kind "card") laufen immer durch teilKarte; ohne Better Assist sind nur
+   * eingebaute Typen und eigene Pebble-Karten erlaubt.
    */
-  function showEintrag(k, gesperrt = new Set()) {
+  function showEintrag(k, gesperrt = new Set(), vertraut = false) {
     const e = (k?.entity_ids ?? []).filter((x) => typeof x === "string" && !gesperrt.has(x));
     const titel = typeof k?.title === "string" && k.title ? { titel: k.title } : {};
     const stunden = Math.min(168, Math.max(1, Number(k?.hours) || 24));
-    if (k?.kind === "card" && k.card && typeof k.card === "object")
-      return { wohin: "extra", karte: { typ: "eigene", konfig: k.card, entity_ids: e } };
+    if (k?.kind === "card") {
+      const konfig = teilKarte(k.card, { n: 0 }, vertraut);
+      return konfig ? { wohin: "extra", karte: { typ: "eigene", konfig, entity_ids: e, ...(vertraut ? { ba: true } : {}) } } : null;
+    }
     // „Merken?“-Chip: Antippen speichert den Text als Vorliebe.
     if (k?.kind === "automation") {
       const a = automationTeil(k);
@@ -2509,9 +2516,9 @@ const PebbleChatKarte = (() => {
     return { kind: "state", ...e, ...t };
   }
 
-  /** Gespeicherte show-Einträge wieder in Karten verwandeln (beim Laden des Verlaufs). */
+  /** Gespeicherte show-Einträge aus dem Verlauf von Better Assist wieder in Karten verwandeln. */
   function karteAusShow(k) {
-    const z = showEintrag(k);
+    const z = showEintrag(k, undefined, true);
     if (!z) return null;
     if (z.wohin === "gelesen")
       return z.karte.entity_ids.length > 4 ? { typ: "liste", entity_ids: z.karte.entity_ids.slice(0, 12) } : z.karte;
@@ -2525,7 +2532,8 @@ const PebbleChatKarte = (() => {
     const grid = (cards) => ({ type: "grid", columns: 2, square: false, cards });
     switch (k.typ) {
       case "eigene":
-        return k.konfig; // vom Assistenten geprüft: nur erlaubte Typen, keine Aktionen/Vorlagen/JS
+        // Auch gespeicherte Karten (Verlauf im Browser) noch einmal prüfen; null = nicht zeigen.
+        return teilKarte(k.konfig, { n: 0 }, !!k.ba);
       case "diagramm":
         return diagrammConfig(k, hass, false, el);
       case "statistik":
@@ -2784,24 +2792,36 @@ const PebbleChatKarte = (() => {
   ];
   const TEIL_LAYOUT = ["grid", "horizontal-stack", "vertical-stack"];
   const TEIL_AKTIONEN = ["more-info", "toggle", "perform-action", "call-service", "navigate", "none"];
+  /** Pebble-Karten, die ohne Better Assist nicht aus einer Antwort kommen dürfen: Bild von beliebiger Adresse,
+   *  Chat in der Antwort, Eingriff in die ganze Ansicht. */
+  const TEIL_NUR_BA = [
+    "custom:pebble-picture-card",
+    "custom:pebble-chat-card",
+    "custom:pebble-chat-bar",
+    "custom:pebble-assistant-section",
+    "custom:pebble-tv-card",
+  ];
   /** Karten, die als Interaktion unter der Blase stehen (nicht in den Teilen). */
   const INTERAKTION = ["access", "access_request", "remember", "choices", "proposal"];
 
   /**
    * Kartenkonfiguration säubern: eingebaute Typen und Layoutkarten (grid, horizontal-/vertical-stack, zusammen
    * höchstens 12 Karten). Aktionen (tap/hold/double_tap) nur more-info, toggle, perform-action, navigate (intern);
-   * keine Vorlagen, kein card_mod.
+   * keine Vorlagen, kein card_mod. Community-Karten (custom:*) nur, wenn die Karte von Better Assist kommt
+   * (vertraut), das sie selbst prüft; sonst nur die eigenen custom:pebble-*-Karten.
    */
-  function teilKarte(c, zaehler = { n: 0 }) {
-    if (!c || typeof c !== "object") return null;
+  function teilKarte(c, zaehler = { n: 0 }, vertraut = false) {
+    if (!c || typeof c !== "object" || Array.isArray(c)) return null;
     if (TEIL_LAYOUT.includes(c.type)) {
-      const cards = (Array.isArray(c.cards) ? c.cards : []).map((x) => teilKarte(x, zaehler)).filter(Boolean);
+      const cards = (Array.isArray(c.cards) ? c.cards : []).map((x) => teilKarte(x, zaehler, vertraut)).filter(Boolean);
       if (!cards.length) return null;
       const { cards: _, ...rest } = c;
       return { ...teilWerte(rest), cards };
     }
-    // Eingebaute Typen; Community-Karten (custom:*) hat Better Assist schon geprüft.
-    const typOk = TEIL_TYPEN.includes(c.type) || (typeof c.type === "string" && /^custom:[\w-]+$/.test(c.type));
+    const eigeneTypen = vertraut ? /^custom:[\w-]+$/ : /^custom:pebble-[\w-]+$/;
+    const typOk =
+      TEIL_TYPEN.includes(c.type) ||
+      (typeof c.type === "string" && eigeneTypen.test(c.type) && (vertraut || !TEIL_NUR_BA.includes(c.type)));
     if (!typOk || zaehler.n >= 12) return null;
     zaehler.n++;
     return teilWerte(c);
@@ -2902,7 +2922,7 @@ const PebbleChatKarte = (() => {
           continue;
         }
         const zaehler = { n: 0 };
-        const cfgs = (Array.isArray(k.configs) ? k.configs : []).map((c) => teilKarte(c, zaehler)).filter(Boolean);
+        const cfgs = (Array.isArray(k.configs) ? k.configs : []).map((c) => teilKarte(c, zaehler, true)).filter(Boolean); // Teile kommen nur von Better Assist
         if (!cfgs.length) continue;
         const { configs, speech, ...quelle } = k;
         liste.push({
